@@ -8,15 +8,18 @@ check_docker() {
 }
 
 export_composer_auth() {
-    # ~/.composer/auth.json must contain credentials for every private VCS host.
+    # ~/.composer/auth.json must contain credentials for every private host.
     #
-    # GitHub OAuth Token:
-    #   Private restless packages are hosted on GitHub. Add a personal access
-    #   token with the "repo" scope so Composer can download them via the API.
+    # Repman Token:
+    #   Private restless packages are served from our Repman repository. Generate
+    #   an API token in the Repman panel and use "token" as the username.
     #
     #   {
-    #     "github-oauth": {
-    #       "github.com": "<your-github-token>"
+    #     "http-basic": {
+    #       "restless-org.repo.repman.io": {
+    #         "username": "token",
+    #         "password": "<your-repman-token>"
+    #       }
     #     }
     #   }
     #
@@ -77,7 +80,7 @@ docker run --rm \
     -e COMPOSER_AUTH="$COMPOSER_AUTH" \
     "laravelsail/php${PHP_VERSION}-composer:latest" \
     bash -c "
-        composer create-project restless/web-wordpress . --prefer-dist --repository='{\"url\": \"https://github.com/restless-org/web-wordpress.git\", \"type\": \"vcs\"}' --remove-vcs
+        composer create-project restless/web-wordpress . --prefer-dist --repository='{\"url\": \"https://restless-org.repo.repman.io\", \"type\": \"composer\"}' --remove-vcs
     "
 
 docker run --rm \
