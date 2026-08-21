@@ -11,19 +11,19 @@ A bootstrap script that scaffolds the `restless/web-wordpress` Composer project 
 
 Create `~/.composer/auth.json` with credentials for every private host the project uses. All entries can coexist in the same file.
 
-### Repman Token
+### Composer Token
 
-Private `restless` packages are served from our [Repman](https://repman.io) repository. Composer authenticates with an API token via http-basic.
+Private `restless` packages are served from our self-hosted [composer.restless.org](https://composer.restless.org) repository. Composer authenticates with a token via http-basic.
 
-1. Generate an API token in the Repman panel
+1. Get the current token from the composer.restless.org dashboard
 2. Add it to `~/.composer/auth.json`, using `token` as the username:
 
 ```json
 {
   "http-basic": {
-    "restless-org.repo.repman.io": {
+    "composer.restless.org": {
       "username": "token",
-      "password": "YOUR_REPMAN_TOKEN"
+      "password": "YOUR_COMPOSER_TOKEN"
     }
   }
 }
