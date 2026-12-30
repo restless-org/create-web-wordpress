@@ -74,7 +74,7 @@ export_composer_auth
 parse_php_and_command "$@"
 PHP_DOT="${PHP_VERSION:0:1}.${PHP_VERSION:1:1}"
 
-docker run --rm \
+if ! docker run --rm \
     --pull=always \
     -v "$(pwd)":/var/www/html \
     -w /var/www/html \
@@ -82,28 +82,57 @@ docker run --rm \
     "laravelsail/php${PHP_VERSION}-composer:latest" \
     bash -c "
         composer create-project restless/web-wordpress . --prefer-dist --repository='{\"url\": \"https://composer.restless.org\", \"type\": \"composer\", \"only\": [\"restless/*\"]}' --remove-vcs
-    "
+    "; then
+    echo "" >&2
+    echo "Composer could not create the project. See its message above." >&2
+    echo "Run this script from an empty directory." >&2
+    exit 1
+fi
 
-docker run --rm \
+# As root, like Composer above, whose files belong to root on Linux. The image's own user
+# can't write there, and the command then only prints warnings and still succeeds.
+if ! docker run --rm \
     --pull=always \
+    --user 0:0 \
     -v "$(pwd)":/var/www/html \
     "wordpress:cli-2-php${PHP_DOT}" \
-    wp unicorn install --php="${PHP_VERSION}" --require=vendor/autoload.php --devcontainer
+    wp unicorn install --php="${PHP_VERSION}" --require=vendor/autoload.php --devcontainer --allow-root; then
+    echo "" >&2
+    echo "The project was created, but \`wp unicorn install\` failed. See its message above." >&2
+    echo "Empty this directory before you run the script again. If you can't delete the files, run: sudo chown -R \"\$USER\": ." >&2
+    exit 1
+fi
 
-./vendor/bin/unicorn pull
-./vendor/bin/unicorn build
+# The project's files exist from here on and may belong to root, so a failed pull or
+# build still goes on to the ownership step. The script then ends with an error.
+FAILED_COMMANDS=()
+
+# Without --ignore-buildable, pull fails on the site's own image, which only exists
+# after the build.
+for UNICORN_COMMAND in "pull --ignore-buildable" "build"; do
+    # Unquoted, so that the option is an argument of its own.
+    ./vendor/bin/unicorn $UNICORN_COMMAND || FAILED_COMMANDS+=("./vendor/bin/unicorn $UNICORN_COMMAND")
+done
 
 BOLD='\033[1m'
 NC='\033[0m'
 
+DONE="Get started with:"
+
 echo ""
-if sudo -n true 2>/dev/null; then
-    sudo chown -R "$USER": .
-    echo -e "${BOLD}Get started with:${NC} ./vendor/bin/unicorn up"
-else
+if ! sudo -n true 2>/dev/null; then
     echo -e "${BOLD}Please provide your password so we can make some final adjustments to your application's permissions.${NC}"
     echo ""
-    sudo chown -R "$USER": .
-    echo ""
-    echo -e "${BOLD}Thank you! We hope you build something incredible. Dive in with:${NC} ./vendor/bin/unicorn up"
+    DONE="Thank you! We hope you build something incredible. Dive in with:"
 fi
+
+sudo chown -R "$USER": . || FAILED_COMMANDS+=("sudo chown -R \"\$USER\": .")
+
+if [ ${#FAILED_COMMANDS[@]} -gt 0 ]; then
+    echo "" >&2
+    echo "The project was created, but not everything worked. Fix the errors above, then run:" >&2
+    printf '  %s\n' "${FAILED_COMMANDS[@]}" >&2
+    exit 1
+fi
+
+echo -e "${BOLD}${DONE}${NC} ./vendor/bin/unicorn up"

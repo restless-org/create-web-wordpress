@@ -70,8 +70,10 @@ Supported versions: `80`, `81`, `82`, `83`, `84`
 2. Loads `~/.composer/auth.json` into the container environment
 3. Runs `composer create-project restless/web-wordpress` inside a `laravelsail/phpXX-composer` container
 4. Runs `wp unicorn install` via a `wordpress:cli` container — generates a `.devcontainer` folder for VS Code Dev Containers
-5. Runs `./vendor/bin/unicorn pull` and `./vendor/bin/unicorn build`
+5. Runs `./vendor/bin/unicorn pull --ignore-buildable` and `./vendor/bin/unicorn build`
 6. Fixes file ownership back to your local user
+
+If step 3 or 4 fails, the script stops there. If step 5 fails, it still fixes the ownership, then lists the commands to run again and exits with an error.
 
 ## Starting the project
 
